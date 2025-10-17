@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer & Product Manager</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-6">
+  <div class="max-w-3xl mx-auto bg-white shadow-md rounded-lg p-6">
+    <h1 class="text-2xl font-bold mb-4 text-center">Customer Manager</h1>
+
+    <div class="mb-4">
+      <input id="name" type="text" placeholder="Name" class="border p-2 rounded w-full mb-2">
+      <input id="address" type="text" placeholder="Address" class="border p-2 rounded w-full mb-2">
+      <input id="phone" type="text" placeholder="Phone" class="border p-2 rounded w-full mb-2">
+      <input id="product" type="text" placeholder="Product" class="border p-2 rounded w-full mb-2">
+      <textarea id="notes" placeholder="Notes" class="border p-2 rounded w-full mb-2"></textarea>
+      <button id="addBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded w-full">Add Customer</button>
+    </div>
+
+    <h2 class="text-xl font-semibold mb-2">Customer List</h2>
+    <table class="w-full border">
+      <thead>
+        <tr class="bg-gray-200 text-left">
+          <th class="p-2">Name</th>
+          <th class="p-2">Phone</th>
+          <th class="p-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="customerList"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_AUTH_DOMAIN",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_STORAGE_BUCKET",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+    const app = firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const nameEl = document.getElementById('name');
+    const addressEl = document.getElementById('address');
+    const phoneEl = document.getElementById('phone');
+    const productEl = document.getElementById('product');
+    const notesEl = document.getElementById('notes');
+    const addBtn = document.getElementById('addBtn');
+    const list = document.getElementById('customerList');
+
+    async function loadCustomers() {
+      list.innerHTML = '';
+      const querySnapshot = await db.collection('customers').get();
+      querySnapshot.forEach(doc => {
+        const data = doc.data();
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td class='border p-2'>${data.name}</td>
+          <td class='border p-2'>${data.phone}</td>
+          <td class='border p-2 space-x-2'>
+            <button class='bg-green-500 text-white px-2 py-1 rounded' onclick="editCustomer('${doc.id}')">Edit</button>
+            <button class='bg-red-500 text-white px-2 py-1 rounded' onclick="deleteCustomer('${doc.id}')">Delete</button>
+            <button class='bg-yellow-500 text-white px-2 py-1 rounded' onclick="printLabel('${doc.id}')">Print</button>
+          </td>`;
+        list.appendChild(row);
+      });
+    }
+
+    addBtn.onclick = async () => {
+      const customer = {
+        name: nameEl.value,
+        address: addressEl.value,
+        phone: phoneEl.value,
+        product: productEl.value,
+        notes: notesEl.value
+      };
+      await db.collection('customers').add(customer);
+      nameEl.value = addressEl.value = phoneEl.value = productEl.value = notesEl.value = '';
+      loadCustomers();
+    };
+
+    async function editCustomer(id) {
+      const docRef = db.collection('customers').doc(id);
+      const docSnap = await docRef.get();
+      const data = docSnap.data();
+      nameEl.value = data.name;
+      addressEl.value = data.address;
+      phoneEl.value = data.phone;
+      productEl.value = data.product;
+      notesEl.value = data.notes;
+      addBtn.textContent = "Update Customer";
+      addBtn.onclick = async () => {
+        await docRef.update({
+          name: nameEl.value,
+          address: addressEl.value,
+          phone: phoneEl.value,
+          product: productEl.value,
+          notes: notesEl.value
+        });
+        addBtn.textContent = "Add Customer";
+        nameEl.value = addressEl.value = phoneEl.value = productEl.value = notesEl.value = '';
+        loadCustomers();
+      };
+    }
+
+    async function deleteCustomer(id) {
+      await db.collection('customers').doc(id).delete();
+      loadCustomers();
+    }
+
+    async function printLabel(id) {
+      const docSnap = await db.collection('customers').doc(id).get();
+      const data = docSnap.data();
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF();
+      pdf.text("Customer Details", 10, 10);
+      pdf.text(`Name: ${data.name}`, 10, 20);
+      pdf.text(`Address: ${data.address}`, 10, 30);
+      pdf.text(`Phone: ${data.phone}`, 10, 40);
+      pdf.text(`Product: ${data.product}`, 10, 50);
+      pdf.text(`Notes: ${data.notes}`, 10, 60);
+      pdf.save(`${data.name}_label.pdf`);
+    }
+
+    loadCustomers();
+  </script>
+</body>
+</html>
